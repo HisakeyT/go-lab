@@ -8,10 +8,10 @@ test:
 
 lint:
 	go vet ./...
-	@test -z "$$(gofmt -l cmd internal)" || (gofmt -l cmd internal; exit 1)
+	@test -z "$$(gofmt -l cmd internal security)" || (gofmt -l cmd internal security; exit 1)
 
 fmt:
-	gofmt -w cmd internal
+	gofmt -w cmd internal security
 
 build:
 	go build -o bin/go-lab ./cmd/go-lab

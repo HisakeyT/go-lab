@@ -47,6 +47,8 @@ GitHub Actionsはpushとpull requestでテスト・Lint・ビルドを実行し�
 
 ## 構成と仕組み
 
+暗号技術の学習用サンプルは[`security/cryptography/hash`](security/cryptography/hash/README.md)にあります。各フォルダを個別に実行して、ハッシュ関数の入出力を確認できます。
+
 - `go.mod`: リポジトリ全体を単一のGoモジュールとして管理します。内部パッケージもこのモジュールパスで参照します。
 - `cmd/go-lab`: HTTPサーバーのエントリーポイントです。8080番で待ち受け、リクエストヘッダーの読み込みを5秒に制限します。
 - `internal/server`: `http.ServeMux` にルートを登録します。`GET /healthz` は200と `ok` を返し、不明なパスは404、未対応メソッドは405になります。Goのルーティング仕様によりHEADも受け付けます。
