@@ -10,7 +10,7 @@
 | `basic` | `hello`のSHA-256、32バイトの出力と64文字の16進数表示 |
 | `inputs` | 同じ入力、大文字への変更、100バイトの入力、空入力の結果 |
 | `equality` | ハッシュ値による比較。同じ内容と変更された内容の違い |
-| `comparison` | 既存のMD5・SHA-1・SHA-256・SHA-512・SHA3-256の比較サンプル |
+| `comparison` | MD5・SHA-1・SHA-256・SHA-512・SHA3-256の出力比較と、方式を変えた照合。実行方法は[README](comparison/README.md)を参照 |
 
 ## 実行方法
 
