@@ -23,15 +23,15 @@ AIの説明を手がかりに、MD5・SHA-1・SHA-2・SHA-3の違いを公式資
 | SHA-2 | SHA-256、SHA-512 | それぞれ256・512ビット（32・64バイト） |
 | SHA-3 | SHA3-256、SHA3-512 | それぞれ256・512ビット（32・64バイト） |
 
-第1回で使ったSHA-256も、SHA-2の仲間でした。ただ、SHA-256の「256」が出力のビット数なら、SHA-2の「2」は何を表しているのでしょうか。この疑問には、後半で戻ってきます。
+第1回で使ったSHA-256も、SHA-2の仲間でした。SHA-256の「256」は出力のビット数でしたが、SHA-2の「2」は、ビット長さなどの意味ではなさそうでした。(こちらも後で、調べようかなと思います。)
 
 # 入力からハッシュ値ができるまで
 
 ## MD5・SHA-1・SHA-2は、区切った入力で中間値を更新する
 
-AIに説明してもらった処理の流れを、[MD5の仕様](https://www.rfc-editor.org/rfc/rfc1321)や[SHA-1・SHA-2の仕様](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)で確認しました。大まかには「入力を一定の長さに区切り、順番に中間値を更新していく」という流れでした。区切った一つ分をブロックと呼びます。
+AIに説明してもらった処理の流れを、[MD5の仕様](https://www.rfc-editor.org/rfc/rfc1321)や[SHA-1・SHA-2の仕様](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)で確認しました。大まかには「入力を一定の長さに区切り、順番に計算していく」らしいです。ブロック（一定の長さでくぎったもの）ごとに値を更新していくそうです。
 
-まず、入力の末尾に決められたビット列と元の入力の長さを加え、全体の長さをブロックサイズの倍数にします。これがパディングです。その後、決められた初期値から始めて、各ブロックを使って中間値を更新し、最後にハッシュ値を得ます。
+まず、入力の末尾にデータを補って長さをそろえます。これがパディングです。その後、決められた初期値から始めて、各ブロックを使って中間値を更新し、最後にハッシュ値を得ます。
 
 ```text
 初期値 → ブロック1で更新 → ブロック2で更新 → … → ハッシュ値
@@ -49,58 +49,52 @@ AIに説明してもらった処理の流れを、[MD5の仕様](https://www.rfc
 
 ## SHA-3は、内部に取り込んでから出力を取り出す
 
-SHA-3については、[Keccak開発チームの解説](https://keccak.team/sponge_duplex.html)を参考にしました。SHA-3はKeccakをもとにした「スポンジ構造」を使い、入力を吸収する段階と、出力を絞り出す段階に分かれています。
+SHA-3については、[Keccak開発チームの解説](https://keccak.team/sponge_duplex.html)を参考にしました。SHA-3はKeccakをもとにした「スポンジ構造」を使い、入力を吸収する段階と、出力を絞り出す段階に分かれるそうです。
 
-内部状態とは、計算中に保持するビット列のことです。パディングした入力をブロックごとに内部状態の一部へXORで取り込み、そのたびに内部状態全体を変換します。すべて取り込んだ後、内部状態の一部から必要な長さの出力を取り出します。
+パディングした入力をブロックごとに内部状態の一部へXORで取り込み、そのたびに内部状態全体を変換します。すべて取り込んだ後、内部状態の一部から必要な長さの出力を取り出します。
 
 ```text
 入力を取り込む → 内部状態を変換する（ブロックごとに繰り返す）
               → 必要な長さの出力を取り出す
 ```
 
-SHA-3では、この内部状態全体を変換する処理が計算の中心です。同じ256ビットを出力するSHA-256とSHA3-256でも、計算の組み立て方が違うことが分かりました。
+SHA-3では、この内部状態全体を変換する処理が計算の中心です。MD5・SHA-1・SHA-2とは、出力の長さだけでなく、計算の組み立て方から違うらしいです。
 
 # Goで五つの方式を比べる
 
-資料で調べた違いを、今度は出力でも確認してみます。内部の計算は標準ライブラリに任せ、同じ`hello`からどんな値ができるかを比べます。MD5とSHA-1は、今回は出力を観察するために使います。
-
-コードは[`cmd/hashes/main.go`](cmd/hashes/main.go)です。リポジトリのルートで実行します。
-
-```sh
-go run ./security/cryptography/hash/comparison/cmd/hashes
-```
+資料で調べた違いを、今度は出力でも確認してみます。内部の計算は標準ライブラリに任せ、同じ`hello`からどんな値ができるかを比べます。
 
 ```go
 package main
 
 import (
-	"crypto/md5"
-	"crypto/sha1"
-	"crypto/sha256"
-	"crypto/sha3"
-	"crypto/sha512"
-	"fmt"
-	"hash"
+ "crypto/md5"
+ "crypto/sha1"
+ "crypto/sha256"
+ "crypto/sha3"
+ "crypto/sha512"
+ "fmt"
+ "hash"
 )
 
 func main() {
-	input := []byte("hello")
-	algorithms := []struct {
-		name string
-		h    hash.Hash
-	}{
-		{"MD5", md5.New()},
-		{"SHA-1", sha1.New()},
-		{"SHA-256", sha256.New()},
-		{"SHA-512", sha512.New()},
-		{"SHA3-256", sha3.New256()},
-	}
+ input := []byte("hello")
+ algorithms := []struct {
+  name string
+  h    hash.Hash
+ }{
+  {"MD5", md5.New()},
+  {"SHA-1", sha1.New()},
+  {"SHA-256", sha256.New()},
+  {"SHA-512", sha512.New()},
+  {"SHA3-256", sha3.New256()},
+ }
 
-	for _, algorithm := range algorithms {
-		algorithm.h.Write(input)
-		sum := algorithm.h.Sum(nil)
-		fmt.Printf("%s (%d bytes): %x\n\n", algorithm.name, len(sum), sum)
-	}
+ for _, algorithm := range algorithms {
+  algorithm.h.Write(input)
+  sum := algorithm.h.Sum(nil)
+  fmt.Printf("%s (%d bytes): %x\n\n", algorithm.name, len(sum), sum)
+ }
 }
 ```
 
@@ -120,34 +114,31 @@ SHA-512 (64 bytes): 9b71d224bd62f3785d96d46ad3ea3d73319bfbc2890caadae2dff7251967
 SHA3-256 (32 bytes): 3338be694f50c5f338814986cdf0686453a888b84f424d792af4b9202398f392
 ```
 
-MD5は16バイト、SHA-1は20バイト、SHA-512は64バイトでした。SHA-256とSHA3-256はどちらも32バイトですが、値は違います。出力の長さだけでは、方式を区別できません。ここで確認したのは入出力の違いで、安全性を検証したわけではありません。
+MD5は16バイト、SHA-1は20バイト、SHA-512は64バイトでした。SHA-256とSHA3-256はどちらも32バイトですが、値は違います。出力の長さだけでは、方式を区別できません。この結果は入出力の確認です。
 
 ## 指定された方式に合わせて照合する
 
 SHA-256とSHA3-256は同じ長さの値を返しますが、計算方法が異なります。ファイルの配布元がSHA-256を指定しているなら、照合にもSHA-256を使います。
 
-同じ入力で、方式を変えたときの比較結果を確認します。コードは[`cmd/equality/main.go`](cmd/equality/main.go)です。
-
-```sh
-go run ./security/cryptography/hash/comparison/cmd/equality
-```
+同じ入力で、方式を変えたときの比較結果を確認します。
 
 ```go
 package main
 
 import (
-	"crypto/sha256"
-	"crypto/sha3"
-	"fmt"
+ "crypto/sha256"
+ "crypto/sha3"
+ "fmt"
 )
 
 func main() {
-	input := []byte("hello")
-	sha2Sum := sha256.Sum256(input)
-	sha3Sum := sha3.Sum256(input)
+ input := []byte("hello")
+ sha2Sum := sha256.Sum256(input)
+ sha3Sum := sha3.Sum256(input)
 
-	fmt.Println("same algorithm:", sha2Sum == sha256.Sum256(input))
-	fmt.Println("different algorithms:", sha2Sum == sha3Sum)
+ fmt.Println("same algorithm:", sha2Sum == sha256.Sum256(input))
+ fmt.Println("different algorithms:", sha2Sum == sha3Sum)
+
 }
 ```
 
@@ -162,13 +153,13 @@ different algorithms: false
 
 ## MD5・SHA-1は、なぜ新しく選ばない？
 
-「セキュリティ用途には使わない」とだけ聞いても理由がつかめないので、問題がどのように実証されたのか、研究者による事例を調べてみました。
+「セキュリティ用途には使わない」とだけ聞いても理由がつかめないので、実際に問題が示された事例をしらべてみました。
 
 ### MD5：異なる内容の証明書で、同じ署名が通ってしまう
 
-[Microsoftの2008年12月30日の勧告](https://learn.microsoft.com/en-us/security-updates/securityadvisories/2008/961509)では、MD5を使って署名したデジタル証明書への攻撃が実証されたと報告されています。内容の異なる証明書に、元の証明書と同じデジタル署名を使えることが示されました。
+[Microsoftの2008年12月30日の勧告](https://learn.microsoft.com/en-us/security-updates/securityadvisories/2008/961509)では、MD5を使って署名したデジタル証明書への攻撃が実証されたと報告されています。内容の異なる証明書に、元の証明書と同じデジタル署名を使えるという問題が発生したそうです。
 
-証明書は、Webサイトなどの身元を確認するために使います。内容が違うのに同じ署名で検証を通せてしまうと、署名によって内容を保証できなくなります。Microsoftは、この勧告でMD5による証明書への署名をやめるよう求めています。
+証明書は、Webサイトなどの身元を確認するために使いますが、その内容が違うのに同じ署名で検証を通せてしまうと、署名によって内容を保証する仕組みが安全ではなくなります。この勧告でMD5による証明書への署名をやめるよう求めています。
 
 ### SHA-1：異なるPDFなのに、同じハッシュ値になる
 
@@ -178,7 +169,7 @@ different algorithms: false
 
 ### そのため、新しくセキュリティ用途には選ばない
 
-こうした事例を読むと、非推奨なのは単に古い方式だからではなく、衝突困難性を頼りにする使い方で、問題が実証されているためだと分かります。現在のGoの[MD5](https://pkg.go.dev/crypto/md5)と[SHA-1](https://pkg.go.dev/crypto/sha1)のドキュメントでも、セキュリティ用途に使わないよう明記されています。
+こうした事例を読むと、非推奨なのは単に古い方式だからではなく、衝突困難性を頼りにする使い方で問題が実際に発生するようになっていることがわかります。現在のGoの[MD5](https://pkg.go.dev/crypto/md5)と[SHA-1](https://pkg.go.dev/crypto/sha1)のドキュメントでも、セキュリティ用途に使わないよう明記されています。
 
 なお、この二つの事例は「どんな既存ファイルでも同じ値の別ファイルに変えられる」「ハッシュ値から元のデータに戻せる」という意味ではありません。今回問題になっているのは、前回整理した三つの性質のうち、衝突困難性です。
 
@@ -188,11 +179,11 @@ different algorithms: false
 
 ここで、最初に気になった「SHA-256の256はビット数なのに、SHA-2の2は何なのか」に戻ります。調べてみると、「2」「3」は方式の系列を区別する番号でした。SHA自体は「Secure Hash Algorithm」の略です。
 
-SHA-2にはSHA-256やSHA-512、SHA-3にはSHA3-256やSHA3-512があります。SHA3-256なら、「SHA-3という系列の、256ビットを出力する方式」と読めます。
+SHA-2にはSHA-256やSHA-512、SHA-3にはSHA3-256やSHA3-512があります。SHA3-256なら、「SHA-3という系列の、256ビットを出力する方式」という意味となります。
 
 ### 番号だけでなく、構造も違っていた
 
-SHA-2とSHA-3では、計算の構造も異なります。
+SHA-2とSHA-3では、計算の構造もことなります。
 
 | 系列 | 計算の構造 |
 | --- | --- |
@@ -203,15 +194,17 @@ SHA-2とSHA-3では、計算の構造も異なります。
 
 ### SHA-1からはSHA-2・SHA-3へ
 
-では、今は何を使えばよいのでしょうか。
+では、なにを使えばよいのか。
 
 [NISTの移行に関する発表](https://www.nist.gov/news-events/news/2022/12/nist-retires-sha-1-cryptographic-algorithm)では、SHA-1からSHA-2またはSHA-3へ移行するよう案内されています。NISTは、暗号学的な保護に使うSHA-1からの移行期限を2030年12月31日としています。
 
-これは、その期限までSHA-1を新しく選んでよいという意味ではありません。NISTの基準では、SHA-1を使った電子署名の生成はすでに認められていません。
+NISTの基準では、SHA-1の電子署名の生成などへの利用はすでに認められていません。
 
 一方、[NISTの方針](https://csrc.nist.gov/projects/hash-functions/nist-policy-on-hash-functions)では、SHA-2を使っている仕組みをSHA-3へ移行する必要はないとされています。移行先は「新しいSHA-3だけ」ではなく、SHA-2も選択肢です。
 
-実際に使うときは、SHA-256やSHA3-256のような具体的な方式を、利用する規格やライブラリの推奨に合わせて選びます。ファイルの配布元がSHA-256を指定しているなら`sha256.Sum256`、APIがSHA3-256を指定しているなら`sha3.Sum256`を使います。
+実際に使うときは、SHA-256やSHA3-256のような具体的な方式を、利用する規格やライブラリの推奨に合わせて選びます。ファイルの配布元がSHA-256を指定しているなら`sha256.Sum256`、APIがSHA3-256を指定していれば、SHA-3をつかえばよいそうです。
+
+SHA-2からSHA-3への移行する必要はありません。
 
 # まとめ
 
@@ -219,7 +212,7 @@ SHA-2とSHA-3では、計算の構造も異なります。
 
 Goでも、同じ32バイトを返すSHA-256とSHA3-256で、値が異なることを確認できました。
 
-また、MD5・SHA-1のように、セキュリティ用途には推奨されない方式があることも初めて知りました。
+使うときは、方式の違いに加えて、MD5・SHA-1のようにセキュリティ用途には推奨されないものがあるということも初めて知りました。
 
 今後、使用する機会があるときは、今回調べたことを思い出して、方式の選択や照合の方法に注意したいです。
 
